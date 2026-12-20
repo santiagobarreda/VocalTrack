@@ -10,12 +10,13 @@ What each of the four modes shows, how it is controlled, and how it records. Set
 | `Shift` + left click | Read values off the frozen display (see [below](#inspecting-a-frozen-display)) |
 | `Ctrl/Cmd+?` | Show / hide the help overlay, which lists the mode's keys |
 | `Ctrl/Cmd+G` | Show / hide the grid |
+| `Ctrl/Cmd+I` | Save a PNG screenshot of the current window to `recordings/` |
 | `Ctrl/Cmd+P` | Show / hide the [performance monitor](Benchmarking-and-Performance#performance-monitor) |
 | `Esc`, or closing the window | Save any unsaved recording and return to the launcher |
 
 On macOS, `Cmd` can be used wherever `Ctrl` is shown.
 
-Every mode opens with the help overlay shown. LiveVowel and LivePitch open paused; LiveSpectrogram and LiveSpectrum start recording when the window opens. A badge in the upper right corner shows `[REC]` or `[PAUSED]`.
+Every mode opens paused (`[PAUSED]`) with the help overlay shown; press `Space` when ready to start recording. A badge in the upper right corner shows `[REC]` or `[PAUSED]`.
 
 ## Inspecting a frozen display
 
@@ -60,17 +61,17 @@ In addition to the [common controls](#controls-common-to-all-modes):
 
 | Key | Action |
 |-----|--------|
-| `Ctrl/Cmd+V` | Open / close the IPA symbol picker (click a symbol to show or hide its label). Recording stops while it is open |
+| `Ctrl/Cmd+V` | Open / close the IPA symbol picker (click a symbol to show or hide its label). Opening it stops recording; press `Space` to resume after closing it |
 | `Ctrl/Cmd+T` | Show / hide the vowel template |
 | Left click + drag | Move an IPA or template label |
-| Mouse wheel | Scale all labels up or down together in formant space, about 1% per step, to fit a template to a speaker with a shorter or longer vocal tract (in log scale this keeps the shape of the vowel space) |
+| Mouse wheel | Scale the F1/F2 formant frequencies of all labels up or down together, about 1% per step, to fit a template to a speaker with a shorter or longer vocal tract (in log scale this keeps the shape of the vowel space) |
 | `Ctrl/Cmd+S` | Save the labels shown to a new timestamped template, which becomes the active template |
 | `Ctrl/Cmd+L` | Switch between log and linear frequency scales |
 | `+` / `-` | Raise / lower the minimum RMS threshold (`min_rms_db`) |
 | `Backspace` | Remove the last finished track (`track` and `all` modes) |
 | `Delete` | Remove all finished tracks (`track` and `all` modes) |
 
-Showing the help overlay stops recording, and hiding it starts recording.
+Showing the help overlay pauses recording if active; press `Space` to resume after hiding it.
 
 Templates are described under [Vowel templates](Outputs-and-File-Formats#vowel-templates).
 
@@ -142,7 +143,7 @@ The picture shows the top `dynamic_range` dB below full scale, after the gain ha
 
 ### Recording
 
-Recording starts when the window opens. `Space` freezes the picture and saves the audio recorded so far; `Space` again resumes, and starts a new file. Audio is also saved on exit. No CSV is written.
+Starts paused. `Space` starts recording, and `Space` again freezes the picture and saves the audio recorded so far; `Space` again resumes in a new file. Audio is also saved on exit. No CSV is written.
 
 ---
 
@@ -171,11 +172,11 @@ In addition to the [common controls](#controls-common-to-all-modes):
 | `[` / `]` | Lower / raise the maximum formant by 50 Hz |
 | `1`–`5` + click | Place or move the arrow marker for F1–F5 at the cursor frequency (hold the number key and click, or press the number while the mouse is over the plot) |
 | Right click | Remove the arrow markers |
-| `Ctrl/Cmd+S` | Keep the current frozen spectrum on screen as a colored trace, for comparison with later ones |
+| `Ctrl/Cmd+S` | Pin the current spectrum on screen as a colored trace (in-memory overlay for comparison, no file saved); use `Ctrl/Cmd+I` to save a PNG screenshot |
 | `Backspace` | Remove the last saved trace, or the last arrow marker if no traces are saved |
 | `Delete` | Remove all saved traces and arrow markers |
 | `+` / `-` | Raise / lower the gain offset by 3 dB, which shifts the spectrum up or down on the dB axis |
 
 ### Recording
 
-As in LiveSpectrogram: recording starts when the window opens, `Space` freezes the display and saves the audio recorded so far, and no CSV is written.
+As in LiveSpectrogram: starts paused, `Space` starts recording or freezes the display and saves the audio recorded so far, and no CSV is written.

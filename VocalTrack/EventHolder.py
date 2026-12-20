@@ -50,7 +50,8 @@ class EventHolder:
         self.ctrl_plus = None         # Ctrl+Plus pressed (increase gain)
         self.ctrl_minus = None        # Ctrl+Minus pressed (decrease gain)
         self.ctrl_h = None            # Ctrl+? pressed (toggle help overlay)
-        self.ctrl_s = None            # Ctrl+S pressed (save current IPA template)
+        self.ctrl_s = None            # Ctrl+S pressed (save current IPA template / overlay)
+        self.ctrl_i = None            # Ctrl+I pressed (save screenshot PNG)
         self.ctrl_g = None            # Ctrl+G pressed (toggle grid)
         self.ctrl_l = None            # Ctrl+L pressed (toggle log scale / LPC overlay)
         self.ctrl_t = None            # Ctrl+T pressed (toggle template vowels)
@@ -126,8 +127,11 @@ class EventHolder:
                     # Ctrl+? pressed - toggle help overlay
                     self.ctrl_h = event
                 elif event.mod & modifier_mask and event.key == pygame.K_s:
-                    # Ctrl+S pressed - save current IPA template
+                    # Ctrl+S pressed - save current IPA template / overlay
                     self.ctrl_s = event
+                elif event.mod & modifier_mask and event.key == pygame.K_i:
+                    # Ctrl+I pressed - save screenshot PNG
+                    self.ctrl_i = event
                 elif event.mod & modifier_mask and event.key == pygame.K_g:
                     # Ctrl+G pressed - toggle grid
                     self.ctrl_g = event

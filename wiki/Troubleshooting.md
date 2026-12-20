@@ -32,7 +32,7 @@ Run VocalTrack from a terminal so that warnings and error messages are visible. 
 
 ### The microphone is selected but nothing is plotted
 
-- LiveVowel and LivePitch open paused: press `Space` to start recording.
+- Every mode opens paused: press `Space` to start recording.
 - `min_rms_db` may be too high for the signal: press `-` several times, or lower **Min RMS** in Analysis Settings (e.g. from -60 to -70).
 - The voice may be outside the `min_f0` to `max_f0` range in Analysis Settings.
 - Check the input level in the operating system's sound settings, and that the microphone works in another application.
@@ -71,7 +71,7 @@ Run VocalTrack from a terminal so that warnings and error messages are visible. 
 ### No files after recording
 
 - LiveSpectrogram and LiveSpectrum save WAV audio only. Formant and pitch CSVs come from LiveVowel and LivePitch.
-- LiveVowel and LivePitch open paused. Nothing is recorded until `Space` is pressed (the `[REC]` badge is shown while recording).
+- Every mode opens paused. Nothing is recorded until `Space` is pressed (the `[REC]` badge is shown while recording).
 - Check which file types are ticked in **Data Settings** (CSV, original audio, downsampled audio).
 - If a subject/data folder is selected in Data Settings, files go to that folder's `recordings/` subfolder, not the project's.
 - Check that the `recordings/` folder can be written to.

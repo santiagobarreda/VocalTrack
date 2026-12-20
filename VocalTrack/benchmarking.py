@@ -24,8 +24,17 @@ except ImportError:
     from VocalTrack.AudioProcessor import AudioProcessor
     from VocalTrack import config
 
+def default_output_dir():
+    """benchmarking/ in the project folder (or next to the executable when bundled), not the
+    current working directory, which depends on how the app was launched."""
+    if getattr(sys, 'frozen', False):
+        root = os.path.dirname(sys.executable)
+    else:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(root, "benchmarking")
+
 def _resolve_output_dir(output_dir=None):
-    base_dir = output_dir or os.path.join(os.getcwd(), "benchmarking")
+    base_dir = output_dir or default_output_dir()
     os.makedirs(base_dir, exist_ok=True)
     return base_dir
 

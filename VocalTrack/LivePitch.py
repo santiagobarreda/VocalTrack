@@ -866,6 +866,7 @@ class LivePitch(BaseAudioVisualizer):
             "Left click        - Place manual pitch target marker",
             "Right click       - Clear all manual target markers",
             "Ctrl/Cmd+G / +L   - Toggle grid overlay / Log-linear frequency scale",
+            "Ctrl/Cmd+I        - Save screenshot PNG to recordings folder",
             "Ctrl/Cmd+P        - Toggle performance monitor overlay",
             "ESC               - Exit application and export session data",
         ]

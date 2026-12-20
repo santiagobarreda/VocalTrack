@@ -264,7 +264,8 @@ class LauncherWindow(QMainWindow):
 
 
     def _get_benchmark_output_dir(self):
-        base_dir = os.path.join(os.getcwd(), "benchmarking")
+        from .benchmarking import default_output_dir
+        base_dir = default_output_dir()
         os.makedirs(base_dir, exist_ok=True)
         return base_dir
 

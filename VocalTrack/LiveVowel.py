@@ -131,7 +131,7 @@ class LiveVowel(BaseAudioVisualizer):
         # Application state: "idle" = IPA picker hidden, "menu" = IPA picker visible
         self.state = "idle"  # Start with IPA picker hidden
         # Flag controlling audio capture. Starts paused with the help overlay shown (like LivePitch);
-        # Space, or closing help with Ctrl/Cmd+?, starts recording. The AudioProcessor is created
+        # only Space starts recording. The AudioProcessor is created
         # by _start_recording_session().
         self.recording_active = False
         self.audio_processor = None
@@ -162,6 +162,7 @@ class LiveVowel(BaseAudioVisualizer):
         
          # Cache for grid rendering
         self.grid_surface = None
+        self.finished_tracks_surface = None
 
         # Start the main event loop (blocking call)
         self.run()
@@ -444,16 +445,16 @@ class LiveVowel(BaseAudioVisualizer):
                 self.point.set_color((166, 33, 64))  # Red color for active point
                 self.screen.blit(self.point.image, self.point.rect)
         elif track_type == "track":
-            # Only draw when there are actual tracks to display
-            # Draw all finished tracks (blue) first, in order
+            # Draw cached finished tracks (blue) in a single blit, rebuilding only on resize/scale/undo
             if len(self.finished_tracks) > 0:
-                for finished_track in self.finished_tracks:
-                    if len(finished_track.sprites()) > 0:
-                        finished_track.draw(self.screen)
+                if self.finished_tracks_surface is None:
+                    self._rebuild_finished_tracks_surface()
+                self.screen.blit(self.finished_tracks_surface, (0, 0))
             # Then draw current track (red) on top. It stays visible through brief glitches within
             # the smoother's skip tolerance, and is turned blue when the smoother ends the track.
-            # Require minimum 5 points, matching the threshold used for saving blue tracks
-            if len(self.track.sprites()) >= 5:
+            # Draw active track immediately so live tracking has no startup lag;
+            # _finish_current_track() still requires >= 5 points before saving a blue track.
+            if len(self.track.sprites()) > 0:
                 self.track.draw(self.screen)
         elif track_type == "all":
             # Draw all points ever created (permanent dot visualization)
@@ -473,15 +474,9 @@ class LiveVowel(BaseAudioVisualizer):
         # Handle base events (quit, grid/help toggle, RMS adjustment, backspace/delete)
         self.handle_base_events(self.event_holder)
         
-        # Handle Ctrl+? recording pause/resume (help overlay toggle is handled by base class)
-        if self.event_holder.ctrl_h:
-            # show_help has already been toggled by handle_base_events()
-            if self.show_help:
-                if self.recording_active:
-                    self._stop_recording_session()
-            else:
-                if not self.recording_active:
-                    self._start_recording_session()
+        # Pause recording if help overlay is opened (user presses Space to resume)
+        if self.event_holder.ctrl_h and self.show_help and self.recording_active:
+            self._stop_recording_session()
 
         # Check if user pressed Ctrl+L to toggle log/linear frequency scale
         if self.event_holder.ctrl_l:
@@ -497,8 +492,9 @@ class LiveVowel(BaseAudioVisualizer):
             for textbox in self.ipalabels.textboxes:
                 if textbox.f1 is not None and textbox.f2 is not None:
                     textbox.rect.center = self.ipalabels._hz_to_pixels(textbox.f1, textbox.f2)
-            # Recreate cached grid surface on scale toggle
+            # Recreate cached grid and finished-tracks surfaces on scale toggle
             self.grid_surface = None
+            self.finished_tracks_surface = None
         # Handles +/- keys to adjust minimum RMS threshold
         if self.event_holder.plus_equals:
             self.adjust_min_rms(+3)  # Increase minimum RMS threshold by 3 dB
@@ -519,11 +515,13 @@ class LiveVowel(BaseAudioVisualizer):
             self.gui_info['gui_size'] = new_size
             # Move existing points so they stay at their F1/F2 positions
             self._reposition_points()
-            # Recreate cached grid surface on resize
+            # Recreate cached grid and finished-tracks surfaces on resize
             self.grid_surface = None
+            self.finished_tracks_surface = None
 
         # Ctrl+V toggles the IPA vowel picker on/off.
-        # Opening the picker also stops any active recording as a side-effect.
+        # Opening the picker also stops any active recording as a side-effect;
+        # closing it leaves recording paused (user presses Space to resume).
         if self.event_holder.ctrl_v is not None:
             if self.state == "idle":
                 # Opening picker: stop recording if currently active
@@ -531,10 +529,8 @@ class LiveVowel(BaseAudioVisualizer):
                     self._stop_recording_session()
                 self.state = "menu"
             else:
-                # Closing picker: resume recording
+                # Closing picker: stay paused until Space is pressed
                 self.state = "idle"
-                if not self.recording_active:
-                    self._start_recording_session()
 
         # Space (when not in the vowel picker) toggles recording on/off
         self.handle_space_toggle(self.event_holder)
@@ -562,11 +558,13 @@ class LiveVowel(BaseAudioVisualizer):
         if len(self.finished_tracks) > 0:
             removed_track = self.finished_tracks.pop()
             self.all_points.remove(*removed_track.sprites())
+            self.finished_tracks_surface = None
             logger.info(f"Removed last track (had {len(removed_track.sprites())} points)")
 
     def _handle_delete(self):
         """Delete: clear all finished tracks, and every point except the active track's (the "all" display)."""
         self.finished_tracks = []
+        self.finished_tracks_surface = None
         active = set(self.track.sprites())
         self.all_points.remove(*[pt for pt in self.all_points.sprites() if pt not in active])
         logger.info("Cleared all tracks")
@@ -585,8 +583,19 @@ class LiveVowel(BaseAudioVisualizer):
         # Only save tracks with at least 5 points (filters spurious noise bursts)
         if len(self.track.sprites()) >= 5:
             self.finished_tracks.append(self.track)
+            if self.finished_tracks_surface is not None:
+                self.track.draw(self.finished_tracks_surface)
             logger.info(f"Track {self.current_track_number} marked as finished ({len(self.track.sprites())} points)")
         self.track = pygame.sprite.Group()
+
+    def _rebuild_finished_tracks_surface(self):
+        """Render all finished blue tracks onto an off-screen surface for O(1) per-frame blitting."""
+        surface = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA).convert_alpha()
+        surface.fill((0, 0, 0, 0))
+        for finished_track in self.finished_tracks:
+            if len(finished_track.sprites()) > 0:
+                finished_track.draw(surface)
+        self.finished_tracks_surface = surface
 
     def _start_recording_session(self):
         """Create a fresh audio processor, start capture, and mark recording active."""
@@ -803,8 +812,9 @@ class LiveVowel(BaseAudioVisualizer):
             "Ctrl/Cmd+V        - Open / close IPA vowel symbol picker (click symbols to show / hide)",
             "Ctrl/Cmd+T        - Toggle reference vowel template overlay",
             "Left click + drag - Move an IPA / template vowel label",
-            "Mouse wheel       - Scale all IPA / template labels up or down (~1% per step)",
+            "Mouse wheel       - Scale IPA label F1/F2 frequencies up/down (~1% per step)",
             "Ctrl/Cmd+S        - Save labels to new timestamped template & activate",
+            "Ctrl/Cmd+I        - Save screenshot PNG to recordings folder",
             "+ / -             - Adjust minimum RMS speech threshold",
             "Backspace         - Undo last finalized track (track / all modes)",
             "Delete            - Clear all finalized tracks (track / all modes)",

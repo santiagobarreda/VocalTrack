@@ -173,11 +173,11 @@ class LiveSpectrum(BaseAudioVisualizer):
         self.sounds_processed_this_frame = 0  # Number of sounds processed this frame
         self.gain_offset_db = float(self.spec_config.get('gain_offset_db', 0.0))  # Gain offset in dB (adjustable with +/-)
 
-        # Recording and pause state management
-        self.paused = False
-        self.recording = True
+        # Recording and pause state management (start paused; press Space to begin recording)
+        self.paused = True
+        self.recording = False
         self.file_tag = 'spectrum'  # Used in exported file names
-        self.session_name = self.new_recording_name()
+        self.session_name = None
         self.original_audio_buffer = []
         self.downsampled_audio_buffer = []
         self.original_recording_sample_rate = self.audio_config.get('sample_rate', 10000)
@@ -240,12 +240,8 @@ class LiveSpectrum(BaseAudioVisualizer):
 
         The loop continues until the user presses ESC or closes the window.
         """
-        # Start audio capture thread
+        # Start audio capture thread (recording stays off until user presses Space)
         self.audio_processor.start()
-        self.audio_processor.start_recording(
-            record_original=bool(config.EXPORT_CONFIG.get('save_original_audio', True)),
-            record_downsampled=bool(config.EXPORT_CONFIG.get('save_downsampled_audio', False))
-        )
         self.original_recording_sample_rate = self.audio_processor.get_original_recording_sample_rate()
         self.downsampled_recording_sample_rate = self.audio_processor.get_downsampled_recording_sample_rate()
         # Log start message
@@ -764,7 +760,8 @@ class LiveSpectrum(BaseAudioVisualizer):
             "1-5 + Click: Place F1, F2, F3, F4, F5 formant arrow markers",
             "Ctrl/Cmd+L: Toggle LPC spectral envelope overlay",
             "[ / ]: Adjust Max Formant Frequency (±50 Hz)",
-            "Ctrl/Cmd+S: Save current frozen spectrum snapshot",
+            "Ctrl/Cmd+S: Pin current spectrum as on-screen overlay (no file saved)",
+            "Ctrl/Cmd+I: Save screenshot PNG to recordings folder",
             "Backspace: Undo last saved spectrum / marker",
             "Delete: Clear saved spectra and markers",
             "Right Click: Clear formant markers",
@@ -781,18 +778,23 @@ class LiveSpectrum(BaseAudioVisualizer):
         bg_color = (240, 240, 240)
         text_color = (50, 50, 50)
         
-        # Draw background box
-        max_text_width = max(len(line) for line in help_text)
-        box_width = max_text_width * 8 + 20
+        # Render first so the box fits the text exactly (font widths differ between systems)
+        rendered = [font.render(line, True, text_color) for line in help_text]
+        box_width = max(surf.get_width() for surf in rendered) + 20
         box_height = len(help_text) * line_height + 20
-        bg_rect = pygame.Rect(20, start_y - 10, box_width, box_height)
-        pygame.draw.rect(self.screen, bg_color, bg_rect)
-        pygame.draw.rect(self.screen, (150, 150, 150), bg_rect, 2)
-        
-        # Draw text
-        for i, line in enumerate(help_text):
-            text_surface = font.render(line, True, text_color)
-            self.screen.blit(text_surface, (30, start_y + i * line_height))
+        box = pygame.Surface((box_width, box_height))
+        box.fill(bg_color)
+        pygame.draw.rect(box, (150, 150, 150), box.get_rect(), 2)
+        for i, text_surface in enumerate(rendered):
+            box.blit(text_surface, (10, 10 + i * line_height))
+
+        # Shrink the box (keeping its proportions) if the window is too small to show it whole
+        screen_w, screen_h = self.screen.get_size()
+        box_x, box_y = 20, start_y - 10
+        scale = min(1.0, (screen_w - box_x - 10) / box_width, (screen_h - box_y - 10) / box_height)
+        if 0 < scale < 1.0:
+            box = pygame.transform.smoothscale(box, (max(1, int(box_width * scale)), max(1, int(box_height * scale))))
+        self.screen.blit(box, (box_x, box_y))
 
     def main_events(self):
         """
@@ -924,7 +926,8 @@ class LiveSpectrum(BaseAudioVisualizer):
         }
         self.saved_spectra.append(snapshot)
         self.show_notification(
-            f"Saved Spectrum #{snapshot['id']} ({len(self.saved_spectra)} total — Backspace: undo, Delete: clear)",
+            f"Pinned spectrum #{snapshot['id']} on screen ({len(self.saved_spectra)} total — "
+            f"Backspace: undo, Delete: clear, Ctrl/Cmd+I: save PNG)",
             duration_ms=2500,
             bg_color=(220, 255, 230),
             border_color=(0, 160, 60)

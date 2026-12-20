@@ -193,13 +193,12 @@ class LiveSpectrogram(BaseAudioVisualizer):
         # Rolling buffer of spectral magnitude (dB) across screen columns for Shift+Click inspection
         self.spec_db_buffer = np.full((self.GUI_WIDTH, num_bins), -120.0, dtype=np.float32)
 
-        # Recording and pause state management
+        # Recording and pause state management (start paused; press Space to begin recording)
         self.keep_running = True  # Main loop control flag
-        self.paused = False       # Freeze/pause display toggle flag
-        self.recording = True     # Recording is active when running live
+        self.paused = True        # Freeze/pause display toggle flag
+        self.recording = False    # Recording starts off until user presses Space
         self.file_tag = 'spectrogram'  # Used in exported file names
-        # Create unique session name for exported files (includes timestamp)
-        self.session_name = self.new_recording_name()
+        self.session_name = None
         # Buffers to accumulate audio samples when recording is enabled
         self.original_audio_buffer = []
         self.downsampled_audio_buffer = []
@@ -240,12 +239,8 @@ class LiveSpectrogram(BaseAudioVisualizer):
             input_device_index=self.input_device_index,
             input_device_name=self.input_device_name
         )
-        # Start audio capture thread (runs in background, fills queue with chunks)
+        # Start audio capture thread (recording stays off until user presses Space)
         self.audio_processor.start()
-        self.audio_processor.start_recording(
-            record_original=bool(config.EXPORT_CONFIG.get('save_original_audio', True)),
-            record_downsampled=bool(config.EXPORT_CONFIG.get('save_downsampled_audio', False))
-        )
         self.original_recording_sample_rate = self.audio_processor.get_original_recording_sample_rate()
         self.downsampled_recording_sample_rate = self.audio_processor.get_downsampled_recording_sample_rate()
         
@@ -384,34 +379,24 @@ class LiveSpectrogram(BaseAudioVisualizer):
         Displays a semi-transparent panel in the center of the screen
         listing all available keyboard shortcuts and their functions.
         """
-        # Create semi-transparent overlay background
-        overlay_width = 500
-        overlay_height = 380
-        overlay_x = (self.GUI_WIDTH - overlay_width) // 2
-        overlay_y = (self.GUI_HEIGHT - overlay_height) // 2
-        
-        # Create surface with per-pixel alpha for transparency
-        overlay_surface = pygame.Surface((overlay_width, overlay_height), pygame.SRCALPHA)
-        # Fill with semi-transparent black (RGBA: 0, 0, 0, 220)
-        overlay_surface.fill((0, 0, 0, 220))
-        
-        # Draw border around overlay
-        pygame.draw.rect(overlay_surface, (200, 200, 200), (0, 0, overlay_width, overlay_height), 2)
-        
         # Use cached fonts to avoid expensive OS lookups
         title_font = self.font_24_bold
         text_font = self.font_18
-        
-        # Draw title
+        footer_font = self.font_16
+
+        # Render title and footer first so we can size the panel dynamically
         title = title_font.render('Keyboard Controls', True, (255, 255, 255))
-        title_rect = title.get_rect(centerx=overlay_width // 2, top=15)
-        overlay_surface.blit(title, title_rect)
-        
+        settings_text = footer_font.render(
+            f'Current: Dynamic Range = {self.dynamic_range} dB  |  Gain = {self.gain_db} dB',
+            True, (180, 180, 180)
+        )
+
         # Define help text lines (key: description)
         help_lines = [
             ('Ctrl/Cmd+?', 'Toggle this help overlay'),
             ('Ctrl/Cmd+P', 'Toggle performance overlay'),
             ('Ctrl/Cmd+G', 'Toggle frequency / time grid'),
+            ('Ctrl/Cmd+I', 'Save screenshot PNG to recordings folder'),
             ('Space', 'Start / Stop recording (live / freeze)'),
             ('Shift + Click', 'Probe Time, Frequency & Power (while paused)'),
             ('ESC', 'Quit application'),
@@ -419,33 +404,71 @@ class LiveSpectrogram(BaseAudioVisualizer):
             ('+  / -', 'Decrease / Increase dynamic range'),
             ('Ctrl/Cmd+ / Ctrl/Cmd-', 'Increase / Decrease gain'),
         ]
-        
-        # Draw help text lines
-        y_offset = 60
-        line_height = 30
+
+        # Pre-render each row to measure exact column widths
+        rendered_rows = []
+        max_key_w = 0
+        max_desc_w = 0
         for key, description in help_lines:
-            if key:  # Skip blank lines for key column
-                # Render key name in yellow
-                key_text = text_font.render(key, True, (255, 255, 100))
-                overlay_surface.blit(key_text, (30, y_offset))
-                
-                # Render description in white
-                desc_text = text_font.render(description, True, (255, 255, 255))
-                overlay_surface.blit(desc_text, (200, y_offset))
-            
-            y_offset += line_height
-        
-        # Use cached font to avoid expensive OS lookups
-        footer_font = self.font_16
-        footer_y = overlay_height - 50
-        
-        settings_text = footer_font.render(
-            f'Current: Dynamic Range = {self.dynamic_range} dB  |  Gain = {self.gain_db} dB',
-            True, (180, 180, 180)
+            if key:
+                key_surf = text_font.render(key, True, (255, 255, 100))
+                desc_surf = text_font.render(description, True, (255, 255, 255))
+                max_key_w = max(max_key_w, key_surf.get_width())
+                max_desc_w = max(max_desc_w, desc_surf.get_width())
+                rendered_rows.append((key_surf, desc_surf))
+            else:
+                rendered_rows.append((None, None))
+
+        pad_x = 30
+        col_gap = 24
+        desc_x = pad_x + max_key_w + col_gap
+        top_y = 60
+        line_height = 30
+        footer_gap = 20
+        bottom_pad = 24
+
+        content_width = max(
+            desc_x + max_desc_w + pad_x,
+            title.get_width() + 2 * pad_x,
+            settings_text.get_width() + 2 * pad_x,
         )
+        overlay_width = max(500, content_width)
+        footer_y = top_y + len(rendered_rows) * line_height + footer_gap
+        overlay_height = footer_y + settings_text.get_height() + bottom_pad
+
+        overlay_x = (self.GUI_WIDTH - overlay_width) // 2
+        overlay_y = (self.GUI_HEIGHT - overlay_height) // 2
+
+        # Create surface with per-pixel alpha for transparency
+        overlay_surface = pygame.Surface((overlay_width, overlay_height), pygame.SRCALPHA)
+        overlay_surface.fill((0, 0, 0, 220))
+        pygame.draw.rect(overlay_surface, (200, 200, 200), (0, 0, overlay_width, overlay_height), 2)
+
+        # Draw title
+        title_rect = title.get_rect(centerx=overlay_width // 2, top=15)
+        overlay_surface.blit(title, title_rect)
+
+        # Draw help text lines
+        y_offset = top_y
+        for key_surf, desc_surf in rendered_rows:
+            if key_surf is not None:
+                overlay_surface.blit(key_surf, (pad_x, y_offset))
+                overlay_surface.blit(desc_surf, (desc_x, y_offset))
+            y_offset += line_height
+
+        # Draw footer
         settings_rect = settings_text.get_rect(centerx=overlay_width // 2, top=footer_y)
         overlay_surface.blit(settings_text, settings_rect)
-        
+
+        # Shrink the panel (keeping its proportions) if the window is too small to show it whole
+        scale = min(1.0, (self.GUI_WIDTH - 20) / overlay_width, (self.GUI_HEIGHT - 20) / overlay_height)
+        if 0 < scale < 1.0:
+            overlay_width = max(1, int(overlay_width * scale))
+            overlay_height = max(1, int(overlay_height * scale))
+            overlay_surface = pygame.transform.smoothscale(overlay_surface, (overlay_width, overlay_height))
+            overlay_x = (self.GUI_WIDTH - overlay_width) // 2
+            overlay_y = (self.GUI_HEIGHT - overlay_height) // 2
+
         # Blit overlay to main screen
         self.screen.blit(overlay_surface, (overlay_x, overlay_y))
 

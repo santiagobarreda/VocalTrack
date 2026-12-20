@@ -14,6 +14,7 @@ import pygame
 # Export settings (folders, which files to save) and the WAV/CSV writers
 from . import config as vt_config
 from . import exporter
+from . import ipalabels
 
 # Create a logger specifically for this file
 logger = logging.getLogger(__name__)
@@ -125,6 +126,7 @@ class BaseAudioVisualizer:
         # and how many recordings have been named so far
         self.window_name = exporter.create_session_name('speaker')
         self.recording_count = 0
+        self.screenshot_count = 0
 
         # Log that the base setup was successful
         logger.debug(f"BaseAudioVisualizer initialized: {app_title}")
@@ -180,6 +182,10 @@ class BaseAudioVisualizer:
             self.show_performance = not self.show_performance
             perf_status = "ON" if self.show_performance else "OFF"
             logger.debug(f"Performance overlay toggled {perf_status}")
+
+        # If the user presses Ctrl+I...
+        if event_holder.ctrl_i:
+            self.save_screenshot()
         
         # Backspace: the specific undo action for this visualizer (one key-down event per press)
         if event_holder.backspace:
@@ -422,12 +428,51 @@ class BaseAudioVisualizer:
         self.recording_count += 1
         return f"{self.window_name}_{self.recording_count:02d}"
 
-    def output_base_path(self):
-        """Path prefix for this session's files: <data_dir>/<output_dir>/<session_name>."""
-        data_dir = vt_config.EXPORT_CONFIG.get('data_dir', '.')
+    def output_directory(self):
+        """Return the absolute output directory for recordings and screenshots.
+
+        The default data_dir '.' means the project folder (or the folder holding the executable
+        when bundled), the same place the settings file and templates are read from, not the
+        current working directory, which depends on how the app was launched."""
+        data_dir = vt_config.EXPORT_CONFIG.get('data_dir', '.') or '.'
+        if data_dir == '.':
+            data_dir = ipalabels.get_external_path('')
         output_subdir = vt_config.EXPORT_CONFIG.get('output_dir', 'recordings')
         output_dir = output_subdir if os.path.isabs(output_subdir) else os.path.join(data_dir, output_subdir)
-        return os.path.join(output_dir, self.session_name)
+        return os.path.abspath(output_dir)
+
+    def output_base_path(self):
+        """Path prefix for this session's files: <data_dir>/<output_dir>/<session_name>."""
+        return os.path.join(self.output_directory(), self.session_name)
+
+    def save_screenshot(self):
+        """Save the current window surface as a PNG image in the recordings output directory."""
+        if not hasattr(self, 'screen') or self.screen is None:
+            return
+        output_dir = self.output_directory()
+        self.screenshot_count += 1
+        tag = getattr(self, 'file_tag', None) or self.__class__.__name__.lower().replace('live', '')
+        filename = f"{self.window_name}_{tag}_image_{self.screenshot_count:02d}.png"
+        filepath = os.path.join(output_dir, filename)
+        try:
+            os.makedirs(output_dir, exist_ok=True)
+            pygame.image.save(self.screen, filepath)
+            logger.info(f"Saved screenshot to {filepath}")
+            # Show the full path so the file can be found
+            self.show_notification(
+                f"Saved image: {filepath}",
+                duration_ms=4000,
+                bg_color=(220, 255, 230),
+                border_color=(0, 160, 60)
+            )
+        except Exception as e:
+            logger.error(f"Failed to save screenshot to {filepath}: {e}")
+            self.show_notification(
+                f"Failed to save image: {e}",
+                duration_ms=2500,
+                bg_color=(255, 220, 220),
+                border_color=(200, 50, 50)
+            )
 
     def save_audio_files(self, file_tag, original_rate=None):
         """

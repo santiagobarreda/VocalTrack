@@ -47,6 +47,7 @@ Which files are saved (CSV, original audio, downsampled audio) is chosen in Data
 | LiveVowel | Each time recording stops (`Space`, opening the IPA picker with `Ctrl/Cmd+V`, or opening help), and on exit |
 | LivePitch | Each time recording stops (`Space`, or reaching the right edge in fixed mode), and on exit |
 | LiveSpectrogram, LiveSpectrum | Each time the display is paused with `Space`, and on exit (WAV only) |
+| Any mode (`Ctrl/Cmd+I`) | Immediately writes a PNG screenshot (`speaker_YYYY-MM-DD_HHMMSS_[mode]_image_NN.png`) to `recordings/` |
 
 In every mode, a microphone disconnect during a recording also ends the recording and saves its files.
 

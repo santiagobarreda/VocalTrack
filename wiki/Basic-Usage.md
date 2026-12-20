@@ -10,7 +10,7 @@ A session has two stages: settings are chosen in the launcher, and then a mode r
    - **Analysis Settings**: the f0 range and maximum formant for the speaker (see [starting values by speaker](Settings-Reference#starting-values-by-speaker)).
    - The plot settings of the mode to be used. The defaults are usually adequate.
 3. **Click a mode button.** The launcher is hidden and the mode's window opens, with a help overlay listing its keys (`Ctrl/Cmd+?` hides and shows it).
-4. **Record.** `Space` starts and pauses recording in every mode. LiveVowel and LivePitch open paused; LiveSpectrogram and LiveSpectrum start recording when the window opens. While paused, the display is frozen and values can be read off it with `Shift` + click.
+4. **Record.** Every mode opens paused; press `Space` to start and pause recording. While paused, the display is frozen and values can be read off it with `Shift` + click.
 5. **Close the window** with `Esc`. The launcher reappears.
 
 Files are written to `recordings/` each time recording is paused and when the window is closed (see [Outputs and File Formats](Outputs-and-File-Formats)).
