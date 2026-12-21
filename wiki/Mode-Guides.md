@@ -78,6 +78,7 @@ Templates are described under [Vowel templates](Outputs-and-File-Formats#vowel-t
 ### Tracks and recording
 
 - A track ends when voicing drops or the formants become unstable (beyond the stability threshold) for longer than the Skip Tolerance ([Smoother Settings](Settings-Reference#smoother-settings), default 2 frames). Shorter interruptions continue the same track. Stopping recording also ends the current track.
+- The current track is drawn in red from its first point. When it ends, a track of 5 or more points turns blue and stays on screen; a shorter one (usually a brief noise) is removed from the `track` display.
 - Each track has its own `track_number` in the CSV, matching the tracks drawn on screen.
 - A new set of files (WAV and CSV) is written each time recording stops (`Space`, opening the IPA picker, or opening help) and on exit.
 

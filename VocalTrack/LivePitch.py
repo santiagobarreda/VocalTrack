@@ -437,9 +437,9 @@ class LivePitch(BaseAudioVisualizer):
                 self.draw_inspect_overlay()  # Inspection card (Shift+Click while paused)
 
                 self.draw_min_rms_display()  # Draw min_rms_db value if recently changed
-                self.draw_notification()  # Draw temporary notification banner (e.g. device warning)
-                self.draw_status_indicators()  # Draw [REC] / [PAUSED] status badges
                 self._draw_help_overlay()  # Draw optional help overlay (toggle with Ctrl/Cmd+?)
+                self.draw_notification()  # Notification banner (e.g. device warning), above the help overlay
+                self.draw_status_indicators()  # Draw [REC] / [PAUSED] status badges
                 self.draw_performance_overlay()  # Draw performance diagnostics (toggle with Ctrl/Cmd+P)
 
                 pygame.display.flip()  # Present frame

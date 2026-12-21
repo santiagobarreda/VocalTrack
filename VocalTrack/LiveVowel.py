@@ -215,9 +215,10 @@ class LiveVowel(BaseAudioVisualizer):
 
                 # Draw overlays after main content so they are visible.
                 self.draw_min_rms_display()
-                self.draw_notification()
                 if self.show_help:
                     self.draw_help_overlay()
+                # Notifications after the help overlay, so they are not hidden behind it
+                self.draw_notification()
                 self.draw_status_indicators()
                 self.draw_performance_overlay()
                 
@@ -618,6 +619,12 @@ class LiveVowel(BaseAudioVisualizer):
         self.original_audio_buffer = []
         self.downsampled_audio_buffer = []
         self.formant_log = []
+        # Fresh smoother state, so the first frames are not filtered toward where the previous
+        # recording left off; track numbers keep counting up
+        track_number = self.smoother.track_number
+        self.smoother = Smoother(**self.smoother_config, chunk_ms=self.audio_config.get('chunk_ms'))
+        self.smoother.track_number = track_number
+        self.current_track_number = track_number
         self.recording_active = True
         self.alert_text = None
         logger.info("Recording session started")

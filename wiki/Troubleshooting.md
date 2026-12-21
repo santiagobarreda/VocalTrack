@@ -75,6 +75,7 @@ Run VocalTrack from a terminal so that warnings and error messages are visible. 
 - Check which file types are ticked in **Data Settings** (CSV, original audio, downsampled audio).
 - If a subject/data folder is selected in Data Settings, files go to that folder's `recordings/` subfolder, not the project's.
 - Check that the `recordings/` folder can be written to.
+- Files are saved in the project folder (next to `vocaltrack.py`, or next to the app when it is bundled), whatever folder VocalTrack was started from. The message shown after `Ctrl/Cmd+I` gives the full path of the saved image.
 
 ### The CSV has no rows, or has gaps
 
